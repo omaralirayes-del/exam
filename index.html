@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>Quiz ذكي صوتي</title>
+<style>
+body{margin:0;padding:20px;font-family:"Segoe UI",sans-serif;background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);color:#fff;direction:rtl;}
+.container{max-width:900px;margin:auto;}
+header{text-align:center;margin-bottom:20px;}
+header h1{font-size:32px;margin-bottom:5px;}
+header p{color:#cfd8dc;}
+.score{font-size:20px;margin-bottom:20px;text-align:center;}
+.card{background:#111827;border-radius:14px;padding:20px;margin-bottom:20px;box-shadow:0 10px 30px rgba(0,0,0,.4);position:relative;}
+.q-title{font-size:18px;margin-bottom:10px;}
+input{width:100%;padding:10px;border-radius:8px;border:none;outline:none;font-size:15px;}
+button{margin-top:10px;background:#38bdf8;color:#000;border:none;padding:8px 18px;border-radius:8px;font-weight:bold;cursor:pointer;}
+button:hover{opacity:.85}
+.result{margin-top:10px;font-weight:bold;}
+.correct{color:#22c55e}
+.wrong{color:#ef4444}
+.num{display:inline-block;background:#38bdf8;color:#000;padding:3px 10px;border-radius:6px;font-weight:bold;margin-left:8px;}
+footer{text-align:center;margin-top:40px;color:#9ca3af;font-size:14px;}
+.timer{font-size:18px;margin-bottom:15px;color:#facc15;}
+#confetti{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;display:none;}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <h1>اختبار ذكي صوتي</h1>
+  <p>يمكنك كتابة أي إجابة قريبة من الصحيحة</p>
+  <div class="score">النقاط: <span id="score">0</span></div>
+</header>
+
+<div id="quizArea"></div>
+
+<div id="finalResult" style="display:none; text-align:center; margin-top:30px;">
+  <h2 id="finalText"></h2>
+  <p>نقاطك: <span id="finalScore"></span> / <span id="totalQ"></span></p>
+</div>
+
+<canvas id="confetti"></canvas>
+
+<script>
+let questions = [
+  {q:"ما هو شاعر نص كن جميلا؟", ans:["اليا ابو ماضي"]},
+  {q:"ما هي اهم الاشياء التي فعلها محمد سعيد في النقل والمواصلات؟", ans:[
+    "تم الخط الحديدي بين القاهره الاسكندريه",
+    "انشا خط حديدي بين القاهره و السويس",
+    "مد الخطوط التلغرافيه علي الطريقه الحديثه بين القاهره والاسكندريه والسويس"
+  ]},
+  {q:"ما معنى فرمان؟", ans:["امر سلطاني من قبل السلطان العثماني واجب التنفيذ"]},
+  {q:"ما هو الموقع الفلكي للاقليم اللورانسي؟", ans:["45 60 شمالا شرق القارات"]},
+  {q:"اين تقع الهضاب في قارة امريكا الجنوبية؟", ans:["شرق جبال الانديز"]}
+];
+
+let current=0, score=0, attempts=0, timer;
+const quizArea=document.getElementById("quizArea");
+
+function normalize(text){ return text.toLowerCase().replace(/[\u064B-\u0652]/g,"").replace(/\s+/g," ").trim(); }
+
+function isSimilar(user, correct){
+  user=normalize(user).split(" ");
+  correct=normalize(correct).split(" ");
+  let matches = user.filter(u=>correct.some(c=>c.includes(u) || u.includes(c)));
+  return matches.length>=Math.max(1,Math.floor(correct.length/2));
+}
+
+function showQuestion(){
+  if(current>=questions.length){ showResult(); return; }
+  attempts=0;
+  let q=questions[current];
+  quizArea.innerHTML=`<div class="card">
+    <div class="timer" id="timer">30 ثانية</div>
+    <div class="q-title"><span class="num">${current+1}</span> ${q.q}</div>
+    <input id="ans" placeholder="اكتب إجابتك هنا">
+    <button onclick="checkAnswer()">تحقق</button>
+    <div class="result" id="res"></div>
+  </div>`;
+  startTimer();
+}
+
+function startTimer(){
+  let time=30;
+  const timerEl=document.getElementById("timer");
+  clearInterval(timer);
+  timer=setInterval(()=>{
+    time--;
+    timerEl.textContent=time+" ثانية";
+    if(time<=0){ clearInterval(timer); showCorrectAnswer(); current++; setTimeout(showQuestion,2000);}
+  },1000);
+}
+
+const soundRight=new Audio("https://www.soundjay.com/buttons/sounds/button-3.mp3");
+const soundWrong=new Audio("https://www.soundjay.com/buttons/sounds/button-10.mp3");
+const soundWin=new Audio("https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3");
+
+function confettiCelebrate(){
+  const canvas=document.getElementById("confetti");
+  const ctx=canvas.getContext("2d");
+  canvas.width=window.innerWidth; canvas.height=window.innerHeight;
+  canvas.style.display="block";
+  let pieces=[];
+  for(let i=0;i<100;i++){pieces.push({x:Math.random()*canvas.width,y:Math.random()*canvas.height,r:Math.random()*6+2,dx:(Math.random()-0.5)*4,dy:Math.random()*-4-2,color:`hsl(${Math.random()*360},100%,50%)`});}
+  let anim=setInterval(()=>{ctx.clearRect(0,0,canvas.width,canvas.height);pieces.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=p.color;ctx.fill();p.x+=p.dx;p.y+=p.dy;if(p.y>canvas.height)p.y=0;});},30);
+  setTimeout(()=>{canvas.style.display="none";clearInterval(anim);},1500);
+}
+
+function showCorrectAnswer(){
+  const q=questions[current];
+  document.getElementById("res").textContent="✅ الإجابة الصحيحة: "+q.ans.join(" / ");
+  document.getElementById("res").className="correct";
+}
+
+function speak(text){
+  if('speechSynthesis' in window){
+    const utterance=new SpeechSynthesisUtterance(text);
+    utterance.lang='ar'; // صوت عربي
+    speechSynthesis.speak(utterance);
+  }
+}
+
+function checkAnswer(){
+  const input=document.getElementById("ans").value;
+  const res=document.getElementById("res");
+  const q=questions[current];
+  attempts++;
+  let correct=q.ans.some(a=>isSimilar(input,a));
+  if(correct){
+    res.textContent="✔ إجابة صحيحة!";
+    res.className="correct";
+    soundRight.play(); soundWin.play(); confettiCelebrate();
+    score++; document.getElementById("score").textContent=score;
+    clearInterval(timer);
+    setTimeout(()=>{current++; showQuestion();},1500);
+  }else{
+    if(attempts>=2){
+      res.textContent="❌ حاولت مرتين! الإجابة: "+q.ans.join(" / ");
+      res.className="wrong"; soundWrong.play();
+      clearInterval(timer);
+      setTimeout(()=>{current++; showQuestion();},2500);
+    }else{
+      res.textContent="✖ إجابة خاطئة – حاول مرة أخرى"; res.className="wrong"; soundWrong.play();
+    }
+  }
+}
+
+function showResult(){
+  quizArea.style.display="none"; 
+  const finalResult=document.getElementById("finalResult");
+  const finalTextEl=document.getElementById("finalText");
+  finalResult.style.display="block";
+  document.getElementById("finalScore").textContent=score;
+  document.getElementById("totalQ").textContent=questions.length;
+  
+  if(score===questions.length){
+    finalTextEl.textContent="عملوها الرجالة 🎉";
+    speak("عملوها الرجالة");
+  }else{
+    finalTextEl.textContent="آسفخس عليك 😅";
+    speak("آسفخس عليك");
+  }
+}
+
+showQuestion();
+</script>
+</body>
+</html>
